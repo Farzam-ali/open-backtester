@@ -1,0 +1,717 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Open Backtester</title>
+<style>
+  :root {
+    --bg: #0a0e14; --bg2: #121720; --bg3: #1a2230; --border: #263345;
+    --green: #00ff88; --green-dim: rgba(0,255,136,.15); --red: #ff3355; --red-dim: rgba(255,51,85,.15);
+    --gold: #ffb800; --blue: #3b82f6; --text: #e2e8f0; --muted: #8492a6; --grid: #1c2533;
+    --mono: 'SF Mono', Consolas, 'Courier New', monospace;
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; background: var(--bg); color: var(--text); font: 13px/1.45 -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif; }
+  header { display: flex; align-items: center; gap: 14px; padding: 12px 18px; border-bottom: 1px solid var(--border); background: var(--bg2); }
+  header h1 { margin: 0; font-size: 16px; letter-spacing: .3px; }
+  header h1 span { color: var(--gold); }
+  header .sub { color: var(--muted); font-size: 12px; }
+  .wrap { display: grid; grid-template-columns: 330px 1fr; min-height: calc(100vh - 50px); }
+  aside { border-right: 1px solid var(--border); background: var(--bg2); padding: 14px; overflow-y: auto; max-height: calc(100vh - 50px); position: sticky; top: 0; }
+  main { padding: 16px 18px 40px; min-width: 0; }
+  label { display: block; color: var(--muted); font-size: 11px; margin: 9px 0 3px; text-transform: uppercase; letter-spacing: .4px; }
+  select, input[type=number], input[type=text], input[type=date] {
+    width: 100%; background: var(--bg3); color: var(--text); border: 1px solid var(--border); border-radius: 6px; padding: 6px 8px; font: 13px var(--mono);
+  }
+  input[type=date] { color-scheme: dark; }
+  .row2 { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+  .chk { display: flex; align-items: center; gap: 7px; margin: 7px 0; color: var(--text); font-size: 13px; text-transform: none; letter-spacing: 0; }
+  details { border: 1px solid var(--border); border-radius: 8px; margin: 10px 0; padding: 2px 10px 8px; background: var(--bg); }
+  summary { cursor: pointer; padding: 7px 0 3px; font-weight: 600; color: var(--gold); font-size: 12px; }
+  .about { color: var(--muted); font-size: 12px; margin: 8px 0 0; }
+  button { background: var(--bg3); color: var(--text); border: 1px solid var(--border); border-radius: 6px; padding: 7px 12px; cursor: pointer; font: 600 13px -apple-system, sans-serif; }
+  button:hover { border-color: var(--muted); }
+  button.primary { background: var(--gold); color: #111; border-color: var(--gold); width: 100%; padding: 10px; font-size: 14px; margin-top: 12px; }
+  button.primary:disabled { opacity: .55; cursor: wait; }
+  .btns { display: flex; gap: 8px; margin-top: 8px; }
+  .btns button { flex: 1; }
+  .msg { margin-top: 10px; font-size: 12px; color: var(--muted); min-height: 16px; }
+  .msg.err { color: var(--red); }
+  .tiles { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 10px; }
+  .tile { background: var(--bg2); border: 1px solid var(--border); border-radius: 8px; padding: 10px 12px; }
+  .tile .k { color: var(--muted); font-size: 11px; text-transform: uppercase; letter-spacing: .4px; }
+  .tile .v { font: 600 20px var(--mono); margin-top: 3px; }
+  .tile .s { color: var(--muted); font-size: 11px; margin-top: 2px; }
+  .pos { color: var(--green); } .neg { color: var(--red); }
+  .card { background: var(--bg2); border: 1px solid var(--border); border-radius: 10px; padding: 12px 14px; margin-top: 14px; }
+  .card h2 { margin: 0 0 8px; font-size: 13px; color: var(--text); display: flex; align-items: center; gap: 10px; }
+  .card h2 .sp { flex: 1; }
+  .card h2 small { color: var(--muted); font-weight: 400; }
+  canvas { width: 100%; display: block; }
+  .legend { display: flex; gap: 16px; color: var(--muted); font-size: 12px; margin-bottom: 4px; }
+  .legend i { display: inline-block; width: 18px; height: 2px; vertical-align: middle; margin-right: 6px; }
+  table { width: 100%; border-collapse: collapse; font: 12px var(--mono); }
+  th, td { padding: 5px 7px; border-bottom: 1px solid var(--grid); text-align: right; white-space: nowrap; }
+  th { color: var(--muted); font-weight: 500; position: sticky; top: 0; background: var(--bg2); }
+  td:first-child, th:first-child { text-align: left; }
+  .scroll { max-height: 420px; overflow: auto; }
+  .heat td { text-align: center; padding: 5px 3px; }
+  .grid2 { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; }
+  .empty { color: var(--muted); text-align: center; padding: 60px 20px; }
+  .note { color: var(--muted); font-size: 12px; margin-top: 8px; }
+  .tip { position: fixed; pointer-events: none; background: #000d; border: 1px solid var(--border); border-radius: 6px; padding: 6px 8px; font: 12px var(--mono); display: none; z-index: 10; }
+  .errbox { border: 1px solid var(--red); background: var(--red-dim); border-radius: 8px; padding: 8px 10px; margin-bottom: 10px; font-size: 12px; }
+  .errbox code { display: block; white-space: pre-wrap; word-break: break-word; font: 11px var(--mono); margin-top: 4px; color: var(--text); }
+  .pill { display: inline-block; border: 1px solid var(--border); border-radius: 99px; padding: 1px 8px; font-size: 11px; color: var(--muted); }
+  .seg { display: inline-flex; border: 1px solid var(--border); border-radius: 6px; overflow: hidden; }
+  .seg button { border: 0; border-radius: 0; padding: 3px 9px; font-size: 11px; background: transparent; color: var(--muted); }
+  .seg button.on { background: var(--bg3); color: var(--text); }
+  @media (max-width: 900px) { .wrap { grid-template-columns: 1fr; } aside { position: static; max-height: none; } .grid2 { grid-template-columns: 1fr; } }
+</style>
+</head>
+<body>
+<header>
+  <h1>Open Back<span>tester</span></h1>
+  <div class="sub" id="dataInfo">loading…</div>
+</header>
+<div class="wrap">
+  <aside>
+    <div id="loadErrors"></div>
+    <label style="display:flex;align-items:center">Strategy<span style="flex:1"></span><button id="reload" title="Reload the strategy files (also happens automatically when you come back to this tab)" style="padding:1px 8px;font-size:11px;text-transform:none;letter-spacing:0">↻ Reload</button></label>
+    <select id="strategy"></select>
+    <p class="about" id="about"></p>
+    <p class="about" id="stratFile" style="font-family:var(--mono);font-size:11px"></p>
+    <label>Market</label>
+    <select id="market"></select>
+    <p class="about" id="marketHint"></p>
+    <div class="row2">
+      <div><label>From</label><input type="date" id="from"></div>
+      <div><label>To</label><input type="date" id="to"></div>
+    </div>
+    <label>Start balance</label>
+    <input type="number" id="balance" value="10000" min="100" step="100">
+    <div id="params"></div>
+    <button class="primary" id="run">Run backtest</button>
+    <div class="btns"><button id="reset">Reset settings</button><button id="save" disabled>Save run</button></div>
+    <div class="msg" id="msg"></div>
+
+    <details id="newsBox">
+      <summary>News filter</summary>
+      <label>Filter</label>
+      <select id="nw_mode"><option>off</option><option>skip news days</option><option>only news days</option></select>
+      <label>Which news (US)</label>
+      <label class="chk"><input type="checkbox" id="nw_nfp" checked> NFP (jobs report, 08:30 NY)</label>
+      <label class="chk"><input type="checkbox" id="nw_cpi" checked> CPI (inflation, 08:30 NY)</label>
+      <label class="chk"><input type="checkbox" id="nw_fomc" checked> FOMC (Fed rate decision, 14:00 NY)</label>
+      <label class="chk"><input type="checkbox" id="nw_ppi"> PPI (producer prices, 08:30 NY)</label>
+      <label class="chk"><input type="checkbox" id="nw_custom"> My own events (data/news_custom.csv)</label>
+      <label>Block</label>
+      <select id="nw_scope"><option>whole day</option><option>around the release</option></select>
+      <div class="row2">
+        <div><label>Minutes before</label><input type="number" id="nw_before" value="30" min="0" step="5"></div>
+        <div><label>Minutes after</label><input type="number" id="nw_after" value="60" min="0" step="5"></div>
+      </div>
+      <p class="note">"Whole day" = no new trades on the New York date of the release; "around the release" = none from the minutes before to the minutes after. Trades already open stay open. "Only news days" shows how the strategy does on those days alone. Calendar: official BLS and Federal Reserve dates, 2021 to Nov 2026 (FOMC to 2027). For your own events, make data/news_custom.csv with lines like <code>2026-12-05,08:30,My event</code> (New York time).</p>
+    </details>
+
+    <details id="propBox">
+      <summary>Prop firm challenge test</summary>
+      <label class="chk"><input type="checkbox" id="propOn"> Test the challenge with every run</label>
+      <label>Rules</label>
+      <select id="propPreset"><option value="2step">Typical 2-step (10% then 5%)</option><option value="1step">Typical 1-step (10%, trailing)</option><option value="custom">Custom</option></select>
+      <div class="row2">
+        <div><label>Account size</label><input type="number" id="pr_account" value="100000" step="1000"></div>
+        <div><label>Size × strategy</label><input type="number" id="pr_mult" value="1" step="0.1" min="0.05"></div>
+        <div><label>Phase 1 target %</label><input type="number" id="pr_target1" value="10" step="0.5"></div>
+        <div><label>Phase 2 target % (0 = none)</label><input type="number" id="pr_target2" value="5" step="0.5"></div>
+        <div><label>Max daily loss %</label><input type="number" id="pr_daily" value="5" step="0.5"></div>
+        <div><label>Max total loss %</label><input type="number" id="pr_max" value="10" step="0.5"></div>
+        <div><label>Total loss type</label><select id="pr_max_type"><option>static</option><option>trailing</option></select></div>
+        <div><label>Min trading days</label><input type="number" id="pr_min_days" value="4" step="1"></div>
+        <div><label>Time limit (days, 0 = none)</label><input type="number" id="pr_max_days" value="0" step="1"></div>
+        <div><label>New day starts</label><select id="pr_reset"><option>Prague (midnight)</option><option>New York 17:00</option><option>UTC midnight</option></select></div>
+      </div>
+      <label>Daily loss counted from</label><select id="pr_daily_base"><option>day start balance</option><option>higher of balance / equity</option></select>
+      <label>Start a new attempt</label><select id="pr_starts"><option>every week</option><option>every trading day</option></select>
+      <p class="note">The strategy's own sizing (its risk % or leverage) is applied to the challenge account, without compounding; "Size ×" scales it. Each attempt starts on a different week, so you see how often the rules are passed, not just one lucky start. Losses inside a trade (its worst point) count for the daily and total limits. Check your firm's exact rules; they differ and change.</p>
+    </details>
+
+    <details id="sweepBox">
+      <summary>Try several values of one setting</summary>
+      <label>Setting</label>
+      <select id="sweepKey"></select>
+      <label>Values (comma separated)</label>
+      <input type="text" id="sweepVals" placeholder="e.g. 10, 15, 20, 25">
+      <button id="sweepRun" style="width:100%;margin-top:8px">Run all</button>
+      <p class="note">Each value is a full backtest. Pick settings that work across the whole row and in both halves, not the single best number — the best one on past data is usually partly luck.</p>
+    </details>
+  </aside>
+
+  <main>
+    <div id="results"><div class="empty">Pick a strategy and a market, then <b>Run backtest</b>.<br><br>
+      Signals on closed candles, orders filled at the next minute's real price: the ask for buys and the bid for sells
+      (or fee + slippage for data with one price), so trading costs are always paid.<br><br>
+      Add your own strategy: copy <code>strategies/_template_simple.py</code> to a new name and edit it. It shows up here when you save it.</div></div>
+    <div class="card" id="sweepCard" style="display:none"><h2>Setting sweep <small id="sweepTitle"></small></h2><div class="scroll" id="sweepOut"></div></div>
+    <div class="card" id="savedCard" style="display:none"><h2>Saved runs <small id="savedNote"></small></h2><div class="scroll" id="savedOut"></div></div>
+  </main>
+</div>
+<div class="tip" id="tip"></div>
+
+<script>
+"use strict";
+const $ = (id) => document.getElementById(id);
+let META = null, LAST = null, LOG = false;
+const store = {
+  get(k, d) { try { const v = localStorage.getItem("bt_" + k); return v == null ? d : JSON.parse(v); } catch (e) { return d; } },
+  set(k, v) { try { localStorage.setItem("bt_" + k, JSON.stringify(v)); } catch (e) {} },
+};
+const esc = (s) => String(s).replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+const fmt = (v, d = 2) => v == null || !isFinite(v) ? "—" : Number(v).toLocaleString("en-US", { minimumFractionDigits: d, maximumFractionDigits: d });
+const pct = (v, d = 1) => v == null || !isFinite(v) ? "—" : (v > 0 ? "+" : "") + fmt(v, d) + "%";
+const cls = (v) => v == null ? "" : v > 0 ? "pos" : v < 0 ? "neg" : "";
+
+async function api(path, body) {
+  const r = await fetch(path, body ? { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) } : {});
+  const j = await r.json().catch(() => ({ error: "bad reply from the server" }));
+  if (!r.ok || j.error) throw new Error(j.error || r.statusText);
+  return j;
+}
+
+function strat() { return META.strategies.find((s) => s.id === $("strategy").value) || META.strategies[0]; }
+
+function showLoadErrors() {
+  const errs = META.load_errors || [];
+  $("loadErrors").innerHTML = errs.length ? `<div class="errbox"><b>${errs.length} strategy file${errs.length > 1 ? "s" : ""} could not be loaded</b> (fix and save, then ↻ Reload):` +
+    errs.map((e) => `<code>${esc(e.error)}</code>`).join("") + `</div>` : "";
+}
+function fillStrategies() {
+  const cur = $("strategy").value || store.get("strategy", null);
+  $("strategy").innerHTML = META.strategies.map((s) => `<option value="${esc(s.id)}">${esc(s.name)}</option>`).join("") ||
+    `<option value="" disabled selected>No strategies in ${esc(META.strategies_dir)}</option>`;
+  if (cur && META.strategies.some((s) => s.id === cur)) $("strategy").value = cur;
+  showLoadErrors();
+}
+// Strategy files can change while the page is open: re-read them on ↻ Reload and when the tab gets focus again.
+let refreshing = false;
+async function refreshMeta(explicit) {
+  if (refreshing || !META) return;
+  refreshing = true;
+  try {
+    const m2 = await api("/api/meta");
+    const sig = (m) => JSON.stringify([m.strategies, m.load_errors, Object.keys(m.data)]);
+    if (sig(m2) !== sig(META)) {
+      if (META.strategies.length && strat()) store.set("params_" + strat().id, readParams());
+      const v = $("market").value;
+      META = m2;
+      fillStrategies();
+      if (META.strategies.length) { buildForm(); if ([...$("market").options].some((o) => o.value === v && !o.disabled)) $("market").value = v; marketHint(); }
+      if (explicit) setMsg("Strategies reloaded.");
+    } else {
+      META.markets = m2.markets;
+      if (explicit) setMsg(META.load_errors.length ? "Reloaded - some files still have errors (see above)." : "Strategies are up to date.");
+    }
+  } catch (e) { if (explicit) setMsg(e.message, true); }
+  finally { refreshing = false; }
+}
+
+function marketRange(m, s) {
+  const r = ((META.markets || {})[m] || {}).ranges || {};
+  const need = s && s.res ? [s.res, "1m", "1h", "1d"] : ["1m", "1h", "1d"];
+  for (const k of need) if (r[k]) return r[k];
+  return null;
+}
+function marketLabel(m, s) {
+  const i = (META.markets || {})[m], r = marketRange(m, s);
+  return m + (i && i.desc ? " — " + i.desc : "") + (r ? ` · ${r[0].slice(0, 7)} → ${r[1].slice(0, 7)}` : "");
+}
+function marketHint() {
+  const s = strat(), m = $("market").value, i = (META.markets || {})[m] || {}, r = marketRange(m, s), el = $("marketHint");
+  if (!el) return;
+  let t = r ? `Data: ${r[0]} → ${r[1]}.` : "";
+  const longer = (i.longer || []).filter((x) => s.markets.includes(x)).map((x) => { const rr = marketRange(x, s); return rr ? `${x} (from ${rr[0].slice(0, 7)})` : x; });
+  if (longer.length) t += ` Same market from other sources: ${longer.join(", ")}.`;
+  el.textContent = t;
+}
+function buildForm() {
+  const s = strat();
+  $("about").textContent = s.about;
+  $("stratFile").textContent = `strategies/${s.file} · ${s.mode === "simple" ? "simple mode" : "full mode"}`;
+  const saved = store.get("params_" + s.id, {});
+  $("market").innerHTML = s.all_markets.map((m) => {
+    const ok = s.markets.includes(m);
+    return `<option value="${esc(m)}" ${ok ? "" : "disabled"}>${esc(marketLabel(m, s))}${ok ? "" : ` (no ${esc(s.res)} data)`}</option>`;
+  }).join("") || `<option value="" disabled selected>No price data - see data/README.md</option>`;
+  const lastM = store.get("market_" + s.id, null);
+  if (lastM && s.markets.includes(lastM)) $("market").value = lastM;
+  marketHint();
+  const groups = {};
+  s.params.forEach((p) => (groups[p.group || "Settings"] ||= []).push(p));
+  $("params").innerHTML = Object.entries(groups).map(([g, ps], gi) => `<details ${gi < 2 ? "open" : ""}><summary>${esc(g)}</summary>` +
+    ps.map((p) => {
+      const v = p.key in saved ? saved[p.key] : p.default;
+      const id = "p_" + p.key;
+      if (p.kind === "bool") return `<label class="chk"><input type="checkbox" id="${id}" ${v ? "checked" : ""}> ${esc(p.label)}</label>`;
+      if (p.kind === "select") return `<label>${esc(p.label)}</label><select id="${id}">${p.options.map((o) => `<option ${String(o) === String(v) ? "selected" : ""}>${esc(o)}</option>`).join("")}</select>`;
+      if (p.kind === "text") return `<label>${esc(p.label)}</label><input type="text" id="${id}" value="${esc(v)}">`;
+      return `<label>${esc(p.label)}</label><input type="number" id="${id}" value="${esc(v)}" ${p.min != null ? `min="${p.min}"` : ""} ${p.max != null ? `max="${p.max}"` : ""} step="${p.step || 1}">`;
+    }).join("") + `</details>`).join("");
+  $("sweepKey").innerHTML = s.params.filter((p) => p.kind === "number" || p.kind === "select")
+    .map((p) => `<option value="${esc(p.key)}">${esc(p.label)}</option>`).join("");
+}
+
+function readParams() {
+  const out = {};
+  strat().params.forEach((p) => {
+    const el = $("p_" + p.key);
+    if (!el) return;
+    out[p.key] = p.kind === "bool" ? el.checked : p.kind === "number" ? Number(el.value) : el.value;
+  });
+  return out;
+}
+
+function request() {
+  const s = strat();
+  const params = readParams();
+  store.set("params_" + s.id, params);
+  store.set("market_" + s.id, $("market").value);
+  store.set("strategy", s.id);
+  store.set("dates", [$("from").value, $("to").value, $("balance").value]);
+  const prop = $("propOn").checked ? readProp() : null;
+  const news = readNews();
+  store.set("news", news);
+  store.set("prop", { on: $("propOn").checked, preset: $("propPreset").value, vals: readProp() });
+  return { strategy: s.id, market: $("market").value, params, from: $("from").value, to: $("to").value, balance: Number($("balance").value) || 10000, prop, news: news.mode === "off" ? null : news };
+}
+
+function setMsg(t, err) { $("msg").textContent = t; $("msg").className = "msg" + (err ? " err" : ""); }
+
+async function runBacktest() {
+  const req = request();
+  $("run").disabled = true;
+  setMsg("Running… the first run of a market loads its data (a few seconds).");
+  try {
+    const r = await api("/api/run", req);
+    LAST = { req, res: r };
+    render(r, req);
+    $("save").disabled = false;
+    setMsg(`Done in ${r.seconds}s · data ${r.data.from} → ${r.data.to}`);
+  } catch (e) {
+    setMsg(e.message, true);
+    if (/Strategy error|unknown strategy/.test(e.message)) refreshMeta(false);
+  } finally {
+    $("run").disabled = false;
+  }
+}
+
+function tile(k, v, c, s) { return `<div class="tile"><div class="k">${k}</div><div class="v ${c || ""}">${v}</div>${s ? `<div class="s">${s}</div>` : ""}</div>`; }
+
+function render(r, req) {
+  const s = r.stats, sname = strat().name;
+  if (!s.trades) {
+    $("results").innerHTML = `<div class="empty">No trades for ${esc(sname)} on ${esc(req.market)} with these settings and dates.</div>`;
+    return;
+  }
+  const luckTxt = s.luck_p == null ? "needs 10+ trades" : s.luck_p < 0.05 ? "random direction rarely does this well" : "random direction often does as well";
+  $("results").innerHTML = `
+    <div style="display:flex;align-items:baseline;gap:10px;margin-bottom:10px;flex-wrap:wrap">
+      <h2 style="margin:0;font-size:15px">${esc(sname)}</h2><span class="pill">${esc(req.market)}</span>
+      <span class="pill">${esc(r.trades[0].in.slice(0, 10))} → ${esc(r.trades[r.trades.length - 1].out.slice(0, 10))}</span></div>
+    ${r.stopped_early ? `<div style="border:1px solid var(--red);background:rgba(255,77,106,.12);border-radius:10px;padding:10px 14px;margin-bottom:12px;font-size:13px">
+      <b>The kill switch stopped this backtest on ${esc(r.stopped_early.last_trade)}</b>: the account fell ${esc(String(r.stopped_early.kill_pct))}% below its start, so it took no more trades
+      until ${esc(r.stopped_early.data_end)} (that is why the later months show 0.0). To see the whole period, set Guardrails → "Kill switch at -%" to 0.</div>` : ""}
+    <div class="tiles">
+      ${tile("Total return", pct(s.total_return_pct), cls(s.total_return_pct), `${fmt(s.start_balance, 0)} → ${fmt(s.end_balance, 0)}`)}
+      ${tile("Per year", pct(s.cagr_pct), cls(s.cagr_pct), "compounded")}
+      ${tile("Max drawdown", "−" + fmt(s.max_dd_pct, 1) + "%", "neg", "worst fall from a peak")}
+      ${tile("Buy &amp; hold", pct(s.buy_hold_pct), cls(s.buy_hold_pct), "same market, same period")}
+      ${tile("Trades", fmt(s.trades, 0), "", `${fmt(s.per_month, 1)} a month`)}
+      ${tile("Win rate", s.win_rate == null ? "—" : fmt(s.win_rate * 100, 0) + "%", "", `avg win ${pct(s.avg_win_pct, 2)} / loss ${pct(s.avg_loss_pct, 2)}`)}
+      ${tile("Profit factor", fmt(s.profit_factor, 2), s.profit_factor > 1 ? "pos" : "neg", "gross wins ÷ gross losses")}
+      ${tile("Avg trade", pct(s.avg_trade_pct, 3), cls(s.avg_trade_pct), s.avg_R != null ? `${fmt(s.avg_R, 2)}R avg · ${fmt(s.total_R, 1)}R total` : "of the account")}
+      ${tile("Luck test", s.luck_p == null ? "—" : fmt(s.luck_p * 100, 1) + "%", s.luck_p != null && s.luck_p < 0.05 ? "pos" : "neg", luckTxt)}
+      ${tile("t-stat", fmt(s.t_stat, 2), s.t_stat > 2 ? "pos" : "", "above 2 = unlikely to be noise")}
+      ${tile("Best / worst trade", `${pct(s.best_pct, 1)}`, "", `worst ${pct(s.worst_pct, 2)} · ${s.losing_streak} losses in a row max`)}
+    </div>
+    ${renderNews(r)}
+    
+    ${renderProp(r)}
+    <div class="card"><h2>Account balance <span class="sp"></span>
+        <span class="seg"><button id="linBtn" class="${LOG ? "" : "on"}">Linear</button><button id="logBtn" class="${LOG ? "on" : ""}">Log</button></span></h2>
+      <div class="legend"><span><i style="background:var(--green)"></i>Strategy</span><span><i style="background:var(--muted)"></i>Buy &amp; hold (same start balance)</span></div>
+      <canvas id="eq" height="300"></canvas>
+      <h2 style="margin-top:12px">Drawdown <small>fall from the highest balance so far</small></h2>
+      <canvas id="dd" height="110"></canvas>
+    </div>
+    <div class="card"><h2>Monthly returns <small>% change of the account in each month</small></h2><div class="scroll">${heat(r.months)}</div></div>
+    <div class="grid2">
+      <div class="card"><h2>Longs vs shorts</h2>${sides(s.sides)}</div>
+      <div class="card"><h2>How trades ended</h2>${exits(s.exits, s.trades)}</div>
+    </div>
+    <div class="card"><h2>Trades <small>${s.trades} · newest first</small><span class="sp"></span><button id="csv">Download CSV</button></h2>
+      <div class="scroll">${tradesTable(r.trades)}</div></div>
+    <p class="note">Settings used: ${esc(Object.entries(r.params).map(([k, v]) => k + "=" + v).join(" · "))}</p>
+    <p class="note">Past results on one period are not a forecast. Treat anything that only worked in part of the period, or only with one exact setting, as luck until it holds up on new data.</p>`;
+  drawCharts(r);
+  drawProp(r);
+  $("linBtn").onclick = () => { LOG = false; render(r, req); };
+  $("logBtn").onclick = () => { LOG = true; render(r, req); };
+  $("csv").onclick = () => downloadCsv(r.trades, req);
+}
+
+function heat(months) {
+  const by = {};
+  months.forEach((m) => { const [y, mo] = m.month.split("-"); (by[y] ||= {})[+mo] = m; });
+  const names = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
+  const color = (v) => {
+    if (v == null) return "";
+    const a = Math.min(0.85, 0.12 + Math.abs(v) / 12);
+    return `background:${v >= 0 ? `rgba(0,255,136,${a})` : `rgba(255,51,85,${a})`};color:${Math.abs(v) > 6 ? "#000" : "var(--text)"}`;
+  };
+  let h = `<table class="heat"><tr><th>Year</th>${names.map((n) => `<th style="text-align:center">${n}</th>`).join("")}<th style="text-align:center">Year</th></tr>`;
+  Object.keys(by).sort().forEach((y) => {
+    let tot = 1;
+    h += `<tr><td>${y}</td>` + names.map((_, i) => {
+      const m = by[y][i + 1];
+      if (!m) return "<td></td>";
+      tot *= 1 + m.ret_pct / 100;
+      return `<td style="${color(m.ret_pct)}" title="${m.trades} trades">${fmt(m.ret_pct, 1)}</td>`;
+    }).join("") + `<td style="${color((tot - 1) * 100)};font-weight:600">${fmt((tot - 1) * 100, 1)}</td></tr>`;
+  });
+  return h + "</table>";
+}
+
+function sides(sd) {
+  return `<table><tr><th>Side</th><th>Trades</th><th>Win rate</th><th>Return</th></tr>` +
+    ["long", "short"].map((k) => `<tr><td>${k === "long" ? "Longs / buys" : "Shorts / sells"}</td><td>${sd[k].trades}</td>
+      <td>${sd[k].win == null ? "—" : fmt(sd[k].win * 100, 0) + "%"}</td><td class="${cls(sd[k].return_pct)}">${pct(sd[k].return_pct)}</td></tr>`).join("") + "</table>";
+}
+
+function exits(ex, n) {
+  return `<table><tr><th>Exit</th><th>Trades</th><th>Share</th></tr>` +
+    Object.entries(ex).sort((a, b) => b[1] - a[1]).map(([k, v]) => `<tr><td>${esc(k)}</td><td>${v}</td><td>${fmt(v / n * 100, 0)}%</td></tr>`).join("") + "</table>";
+}
+
+function tradesTable(tr) {
+  const rows = tr.slice().reverse().slice(0, 1500);
+  return `<table><tr><th>Opened (UTC)</th><th>Closed</th><th>Side</th><th>Entry</th><th>Exit</th><th>Why</th><th>Move</th><th>R</th><th>P&amp;L</th><th>Balance</th></tr>` +
+    rows.map((t) => `<tr><td>${t.in}</td><td>${t.out}</td><td class="${t.dir === "LONG" ? "pos" : "neg"}">${t.dir}</td><td>${t.entry}</td><td>${t.exit}</td>
+      <td>${esc(t.why)}</td><td class="${cls(t.move_pct)}">${pct(t.move_pct, 2)}</td><td>${t.R == null ? "" : fmt(t.R, 2)}</td>
+      <td class="${cls(t.pnl_pct)}">${pct(t.pnl_pct, 2)}</td><td>${fmt(t.balance, 0)}</td></tr>`).join("") + "</table>" +
+    (tr.length > 1500 ? `<p class="note">Showing the newest 1,500 — the CSV has all ${tr.length}.</p>` : "");
+}
+
+function downloadCsv(tr, req) {
+  const head = "opened_utc,closed_utc,side,entry,exit,why,move_pct,R,pnl_pct,balance\n";
+  const body = tr.map((t) => [t.in, t.out, t.dir, t.entry, t.exit, t.why, t.move_pct, t.R ?? "", t.pnl_pct, t.balance].join(",")).join("\n");
+  const a = document.createElement("a");
+  a.href = URL.createObjectURL(new Blob([head + body], { type: "text/csv" }));
+  a.download = `${req.strategy}_${req.market}_trades.csv`;
+  a.click();
+  setTimeout(() => URL.revokeObjectURL(a.href), 1000);
+}
+
+// ─── Charts (canvas)
+const charts = {};
+function drawCharts(r) {
+  const eq = r.curve.map((p) => [p[0], p[1]]);
+  let peak = -Infinity;
+  const dd = eq.map(([t, v]) => { peak = Math.max(peak, v); return [t, (v / peak - 1) * 100]; });
+  chart("eq", [{ pts: eq, color: "#00ff88", w: 2 }, { pts: r.buy_hold, color: "#8492a6", w: 1.2 }], { log: LOG, fmt: (v) => fmt(v, 0) });
+  chart("dd", [{ pts: dd, color: "#ff3355", w: 1.2, fill: "rgba(255,51,85,.18)" }], { fmt: (v) => fmt(v, 1) + "%", max0: true });
+}
+
+function chart(id, series, o) {
+  const cv = $(id);
+  const dpr = window.devicePixelRatio || 1;
+  cv._h0 = cv._h0 || Number(cv.getAttribute("height"));
+  const W = cv.clientWidth, h0 = cv._h0;
+  cv.width = W * dpr; cv.height = h0 * dpr; cv.style.height = h0 + "px"; cv._dpr = dpr;
+  const ctx = cv.getContext("2d");
+  ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+  const all = series.flatMap((s) => s.pts).filter((p) => p && isFinite(p[1]));
+  if (!all.length) return;
+  (o.hlines || []).forEach((l) => all.push([all[0][0], l.v]));
+  const tx0 = Math.min(...all.map((p) => p[0])), tx1 = Math.max(...all.map((p) => p[0]));
+  const tr = (v) => o.log ? Math.log(Math.max(v, 1e-9)) : v;
+  let y0 = Math.min(...all.map((p) => tr(p[1]))), y1 = Math.max(...all.map((p) => tr(p[1])));
+  if (o.max0) y1 = 0;
+  if (y1 === y0) { y1 += 1; y0 -= 1; }
+  const pad = (y1 - y0) * 0.06; y0 -= pad; if (!o.max0) y1 += pad;
+  const L = 64, R = 10, T = 8, B = 22, w = W - L - R, h = h0 - T - B;
+  const X = (t) => L + (tx1 === tx0 ? 0 : (t - tx0) / (tx1 - tx0) * w);
+  const Y = (v) => T + (1 - (tr(v) - y0) / (y1 - y0)) * h;
+  ctx.clearRect(0, 0, W, h0);
+  ctx.font = "11px SF Mono, Consolas, monospace"; ctx.fillStyle = "#8492a6"; ctx.strokeStyle = "#1c2533"; ctx.lineWidth = 1;
+  for (let i = 0; i <= 4; i++) {
+    const yy = T + h * i / 4, val = y1 - (y1 - y0) * i / 4, real = o.log ? Math.exp(val) : val;
+    ctx.beginPath(); ctx.moveTo(L, yy); ctx.lineTo(W - R, yy); ctx.stroke();
+    ctx.textAlign = "right"; ctx.fillText(o.fmt(real), L - 6, yy + 4);
+  }
+  const span = tx1 - tx0, nT = Math.max(2, Math.floor(w / 110));
+  ctx.textAlign = "center";
+  for (let i = 0; i <= nT; i++) {
+    const t = tx0 + span * i / nT, d = new Date(t);
+    const lab = span > 400 * 864e5 ? d.toISOString().slice(0, 7) : d.toISOString().slice(0, 10);
+    ctx.fillText(lab, Math.min(Math.max(X(t), L + 30), W - R - 30), h0 - 6);
+  }
+  (o.hlines || []).forEach((l) => {
+    ctx.save(); ctx.setLineDash([5, 4]); ctx.strokeStyle = l.color; ctx.lineWidth = 1;
+    ctx.beginPath(); ctx.moveTo(L, Y(l.v)); ctx.lineTo(W - R, Y(l.v)); ctx.stroke(); ctx.restore();
+    ctx.fillStyle = l.color; ctx.textAlign = "left"; ctx.fillText(l.label, L + 6, Y(l.v) - 4);
+  });
+  series.forEach((s) => {
+    const pts = s.pts.filter((p) => isFinite(p[1]));
+    if (!pts.length) return;
+    ctx.beginPath();
+    pts.forEach((p, i) => {
+      const x = X(p[0]), y = Y(p[1]);
+      if (i === 0) ctx.moveTo(x, y);
+      else if (s.step) { ctx.lineTo(x, Y(pts[i - 1][1])); ctx.lineTo(x, y); }
+      else ctx.lineTo(x, y);
+    });
+    if (s.fill) {
+      ctx.lineTo(X(pts[pts.length - 1][0]), Y(o.max0 ? 0 : y0)); ctx.lineTo(X(pts[0][0]), Y(o.max0 ? 0 : y0)); ctx.closePath();
+      ctx.fillStyle = s.fill; ctx.fill();
+      ctx.beginPath(); pts.forEach((p, i) => { const x = X(p[0]), y = Y(p[1]); i ? (s.step ? (ctx.lineTo(x, Y(pts[i - 1][1])), ctx.lineTo(x, y)) : ctx.lineTo(x, y)) : ctx.moveTo(x, y); });
+    }
+    ctx.strokeStyle = s.color; ctx.lineWidth = s.w; ctx.stroke();
+  });
+  charts[id] = { series, X, Y, L, R, W, T, h, o, tx0, tx1, w };
+  if (!cv._hover) {
+    cv._hover = true;
+    cv.addEventListener("mousemove", (ev) => hover(id, ev));
+    cv.addEventListener("mouseleave", () => { $("tip").style.display = "none"; });
+  }
+}
+
+function hover(id, ev) {
+  const c = charts[id];
+  if (!c) return;
+  const rect = $(id).getBoundingClientRect();
+  const x = ev.clientX - rect.left;
+  if (x < c.L || x > c.W - c.R) { $("tip").style.display = "none"; return; }
+  const t = c.tx0 + (x - c.L) / c.w * (c.tx1 - c.tx0);
+  const lines = [new Date(t).toISOString().slice(0, 16).replace("T", " ") + " UTC"];
+  c.series.forEach((s, k) => {
+    let best = null;
+    for (const p of s.pts) { if (p[0] <= t) best = p; else break; }
+    if (best) lines.push(`<span style="color:${s.color}">${id === "propChart" ? (k === 0 ? "Phase 1" : "Phase 2") : k === 0 ? (id === "dd" ? "Drawdown" : "Strategy") : "Buy & hold"}</span> ${c.o.fmt(best[1])}`);
+  });
+  const tip = $("tip");
+  tip.innerHTML = lines.join("<br>");
+  tip.style.display = "block";
+  tip.style.left = Math.min(ev.clientX + 14, window.innerWidth - 220) + "px";
+  tip.style.top = ev.clientY + 14 + "px";
+}
+
+window.addEventListener("resize", () => { if (LAST) drawCharts(LAST.res); });
+
+// ─── News filter
+const NEWS_KEYS = ["mode", "nfp", "cpi", "fomc", "ppi", "custom", "scope", "before", "after"];
+function readNews() {
+  const o = {};
+  NEWS_KEYS.forEach((k) => { const el = $("nw_" + k); o[k] = el.type === "checkbox" ? el.checked : el.type === "number" ? Number(el.value) : el.value; });
+  return o;
+}
+function setNews(o) { NEWS_KEYS.forEach((k) => { const el = $("nw_" + k); if (!el || o[k] === undefined) return; if (el.type === "checkbox") el.checked = !!o[k]; else el.value = o[k]; }); }
+function renderNews(r) {
+  const N = r.news;
+  if (!N) return "";
+  const s = r.stats, w = N.without, S = N.settings;
+  const how = S.scope === "whole day" ? "whole New York day" : `${S.before} min before to ${S.after} min after the release`;
+  const firstDay = r.trades.length ? r.trades[0].in.slice(0, 10) : "";
+  const warn = N.covered && firstDay && firstDay < N.covered[0] ? `<p class="note" style="color:var(--gold)">The news calendar starts ${N.covered[0]}; trades before that were not filtered.</p>` : "";
+  const row = (k, a, b, f) => `<tr><td>${k}</td><td>${f(a)}</td><td>${f(b)}</td></tr>`;
+  return `<div class="card"><h2>News filter <small>${esc(S.mode)} · ${esc((N.events || []).join(", ") || "no events")} · ${esc(how)}</small></h2>
+    <table style="max-width:560px"><tr><th></th><th>Without filter</th><th>With filter</th></tr>
+      ${row("Trades", w.trades, s.trades, (v) => fmt(v, 0))}
+      ${row("Total return", w.total_return_pct, s.total_return_pct, (v) => `<span class="${cls(v)}">${pct(v)}</span>`)}
+      ${row("Max drawdown", w.max_dd_pct, s.max_dd_pct, (v) => "−" + fmt(v, 1) + "%")}
+      ${row("Win rate", w.win_rate, s.win_rate, (v) => v == null ? "—" : fmt(v * 100, 0) + "%")}
+      ${row("Profit factor", w.profit_factor, s.profit_factor, (v) => fmt(v, 2))}
+    </table>${warn}
+    <p class="note">Everything else on this page (tiles, charts, trades, prop test) is the run <b>with</b> the filter.</p></div>`;
+}
+
+// ─── Prop firm challenge
+const PROP_KEYS = ["account", "mult", "target1", "target2", "daily", "max", "max_type", "min_days", "max_days", "reset", "daily_base", "starts"];
+const PROP_PRESETS = {
+  "2step": { target1: 10, target2: 5, daily: 5, max: 10, max_type: "static", min_days: 4, max_days: 0, reset: "Prague (midnight)", daily_base: "higher of balance / equity" },
+  "1step": { target1: 10, target2: 0, daily: 3, max: 6, max_type: "trailing", min_days: 3, max_days: 0, reset: "New York 17:00", daily_base: "day start balance" },
+};
+function readProp() {
+  const o = {};
+  PROP_KEYS.forEach((k) => { const el = $("pr_" + k); o[k] = el.tagName === "SELECT" ? el.value : Number(el.value); });
+  return o;
+}
+function setProp(vals) { Object.entries(vals).forEach(([k, v]) => { const el = $("pr_" + k); if (el) el.value = v; }); }
+
+function renderProp(r) {
+  const P = r.prop;
+  if (!P) return "";
+  const S = P.summary, C = P.settings;
+  if (!S) return `<div class="card"><h2>Prop firm challenge</h2><div class="empty">No trades to test.</div></div>`;
+  const pc = (v) => v == null ? "—" : fmt(v * 100, 0) + "%";
+  const col = { "passed": "var(--green)", "daily loss": "var(--red)", "max loss": "#b3243c", "time limit": "var(--gold)", "unfinished": "var(--border)" };
+  const rules = `${C.account.toLocaleString("en-US")} account · ${C.target2 > 0 ? `phase 1 +${C.target1}%, phase 2 +${C.target2}%` : `target +${C.target1}%`} · daily −${C.daily}% · total −${C.max}% (${C.max_type}) · min ${C.min_days} days${C.max_days ? ` · ${C.max_days}-day limit` : ""} · size ×${C.mult}`;
+  const strip = P.attempts.map((a) => `<i title="${esc(a.start)}: ${esc(a.result)}${a.failed_in ? " in " + a.failed_in : ""}${a.result === "passed" ? ` after ${a.days1 + (a.days2 || 0)} trading days` : ""}" style="display:inline-block;width:10px;height:22px;margin:0 2px 2px 0;border-radius:2px;background:${col[a.result]}"></i>`).join("");
+  const verdict = S.attempts === 0 ? "Every attempt was still running when the data ended — the target is too far for this strategy's size. Try a bigger \"Size ×\" or more data."
+    : S.pass_rate >= 0.6 ? "Passes most of the time with these rules." : S.pass_rate >= 0.3 ? "Passes sometimes — a coin flip, depending on when you start." : "Usually fails with these rules.";
+  return `<div class="card"><h2>Prop firm challenge <small>${esc(rules)}</small></h2>
+    <div class="tiles">
+      ${tile("Passed (all phases)", pc(S.pass_rate), S.pass_rate >= 0.5 ? "pos" : "neg", `${S.attempts} finished attempts`)}
+      ${C.target2 > 0 ? tile("Passed phase 1", pc(S.phase1_pass_rate), "", "of attempts that finished phase 1") : ""}
+      ${tile("Failed: daily loss", pc(S.fail_daily), S.fail_daily ? "neg" : "", `limit −${C.daily}% a day`)}
+      ${tile("Failed: total loss", pc(S.fail_max), S.fail_max ? "neg" : "", `limit −${C.max}% (${C.max_type})`)}
+      ${C.max_days ? tile("Failed: time limit", pc(S.fail_time), S.fail_time ? "neg" : "", `${C.max_days} days`) : ""}
+      ${tile("Time to pass", S.median_trading_days == null ? "—" : S.median_trading_days + " days", "", S.median_calendar_days == null ? "trading days (median)" : `trading days · ~${fmt(S.median_calendar_days / 7, 0)} weeks (median)`)}
+      ${tile("Unfinished", fmt(S.unfinished, 0), "", "data ended before pass / fail")}
+    </div>
+    <p style="margin:10px 0 4px"><b>${esc(verdict)}</b></p>
+    <div style="margin-top:6px">${strip}</div>
+    <div class="legend" style="margin-top:4px"><span><i style="background:var(--green)"></i>passed</span><span><i style="background:var(--red)"></i>daily loss</span><span><i style="background:#b3243c"></i>total loss</span><span><i style="background:var(--gold)"></i>time limit</span><span><i style="background:var(--border)"></i>unfinished</span><span>— one bar per start week, hover for details</span></div>
+    <h2 style="margin-top:12px">Example: the attempt starting ${esc(P.example || "")} <small>account during phase 1${C.target2 > 0 ? " (and 2)" : ""}, including each trade's worst point</small></h2>
+    <canvas id="propChart" height="220"></canvas>
+  </div>`;
+}
+function drawProp(r) {
+  const P = r.prop;
+  if (!P || !P.example || !$("propChart")) return;
+  const a = P.attempts.find((x) => x.start === P.example), C = P.settings;
+  if (!(a.path || []).length) return;
+  const ser = [{ pts: a.path, color: "#00ff88", w: 1.6 }];
+  if ((a.path2 || []).length) ser.push({ pts: a.path2, color: "#3b82f6", w: 1.6 });
+  chart("propChart", ser, { fmt: (v) => fmt(v, 0), hlines: [
+    { v: C.account * (1 + C.target1 / 100), color: "#00ff88", label: "phase 1 target" },
+    ...(C.target2 > 0 ? [{ v: C.account * (1 + C.target2 / 100), color: "#3b82f6", label: "phase 2 target (blue line, starts again from the account size)" }] : []),
+    { v: C.account * (1 - C.max / 100), color: "#ff3355", label: C.max_type === "static" ? "total loss limit" : "total loss (start)" },
+    { v: C.account, color: "#8492a6", label: "start" }] });
+}
+
+// ─── Saved runs (files in saved_runs/ on this computer)
+async function saveRun() {
+  if (!LAST || !LAST.res.run_id) return;
+  const def = `${strat().name} · ${LAST.req.market} · ${new Date().toISOString().slice(0, 10)}`;
+  const name = prompt("Name for this run:", def);
+  if (name === null) return;
+  try {
+    const r = await api("/api/runs/save", { run_id: LAST.res.run_id, name });
+    setMsg(`Saved "${r.saved.name}" in ${r.folder}`);
+    $("save").disabled = true;
+    showSaved();
+  } catch (e) { setMsg(e.message, true); }
+}
+async function showSaved() {
+  let r;
+  try { r = await api("/api/runs"); } catch (e) { return; }
+  const list = r.runs || [];
+  $("savedCard").style.display = list.length ? "" : "none";
+  $("savedNote").textContent = `${list.length} · stored in ${r.folder}`;
+  $("savedOut").innerHTML = `<table><tr><th>Name</th><th>Saved (UTC)</th><th>Strategy</th><th>Market</th><th>Period</th><th>Return</th><th>Per year</th><th>Max DD</th><th>Trades</th><th>Win</th><th>PF</th><th>Luck</th><th>Prop pass</th><th></th></tr>` +
+    list.map((x) => `<tr title="${esc(x.settings || "")}"><td>${esc(x.name)}</td><td>${esc(x.saved_utc)}</td><td>${esc(x.strategy)}</td><td>${esc(x.market)}</td><td>${esc(x.period)}</td>
+      <td class="${cls(x.total_return_pct)}">${pct(x.total_return_pct)}</td><td class="${cls(x.cagr_pct)}">${pct(x.cagr_pct)}</td><td>−${fmt(x.max_dd_pct, 1)}%</td><td>${x.trades}</td>
+      <td>${x.win_rate == null ? "—" : fmt(x.win_rate * 100, 0) + "%"}</td><td>${fmt(x.profit_factor, 2)}</td><td>${x.luck_p == null ? "—" : fmt(x.luck_p * 100, 1) + "%"}</td>
+      <td>${x.prop_pass == null ? "—" : fmt(x.prop_pass * 100, 0) + "%"}</td>
+      <td><button data-load="${esc(x.id)}">Load</button> <button data-del="${esc(x.id)}" title="Delete">✕</button></td></tr>`).join("") +
+    `</table><p class="note">Hover a row to see its settings. "Load" shows the saved results and puts its settings back in the form; press Run backtest to run them again on the latest data.</p>`;
+  $("savedOut").querySelectorAll("[data-load]").forEach((b) => { b.onclick = () => loadRun(b.dataset.load); });
+  $("savedOut").querySelectorAll("[data-del]").forEach((b) => { b.onclick = () => deleteRun(b.dataset.del); });
+}
+async function loadRun(id) {
+  let r;
+  try { r = await api("/api/runs/load", { id }); } catch (e) { setMsg(e.message, true); return; }
+  const req = r.request, res = r.result;
+  if (!META.strategies.some((s) => s.id === req.strategy)) { setMsg("That strategy no longer exists in this backtester.", true); return; }
+  $("strategy").value = req.strategy;
+  buildForm();
+  if ([...$("market").options].some((o) => o.value === req.market)) $("market").value = req.market;
+  $("from").value = req.from || ""; $("to").value = req.to || ""; $("balance").value = req.balance || 10000;
+  strat().params.forEach((p) => {
+    const el = $("p_" + p.key), v = (req.params || {})[p.key];
+    if (!el || v === undefined) return;
+    if (p.kind === "bool") el.checked = !!v; else el.value = v;
+  });
+  setNews(req.news || { mode: "off" });
+  if (req.news) $("newsBox").open = true;
+  $("propOn").checked = !!req.prop;
+  if (req.prop) { setProp(req.prop); $("propPreset").value = "custom"; $("propBox").open = true; }
+  LAST = { req, res };
+  render(res, req);
+  $("save").disabled = true;
+  setMsg(`Loaded "${r.meta.name}" (saved ${r.meta.saved_utc} UTC). Settings are back in the form.`);
+  window.scrollTo({ top: 0, behavior: "smooth" });
+}
+async function deleteRun(id) {
+  if (!confirm("Delete this saved run? Its file is removed from saved_runs/.")) return;
+  try { await api("/api/runs/delete", { id }); showSaved(); } catch (e) { setMsg(e.message, true); }
+}
+
+// ─── Sweep
+async function runSweep() {
+  const req = request();
+  const key = $("sweepKey").value;
+  const p = strat().params.find((x) => x.key === key);
+  let vals = $("sweepVals").value.split(",").map((x) => x.trim()).filter(Boolean);
+  if (!vals.length && p.kind === "select") vals = p.options.map(String);
+  if (!vals.length) { setMsg("Type some values, e.g. 10, 15, 20", true); return; }
+  if (p.kind === "number") vals = vals.map(Number).filter((x) => isFinite(x));
+  $("sweepRun").disabled = true;
+  setMsg(`Running ${vals.length} backtests…`);
+  try {
+    const r = await api("/api/sweep", { ...req, sweep_key: key, sweep_values: vals.slice(0, 25) });
+    $("sweepCard").style.display = "";
+    $("sweepTitle").textContent = `${p.label} · ${req.market} · ${req.from || "start"} → ${req.to || "end"}`;
+    $("sweepOut").innerHTML = `<table><tr><th>${esc(p.label)}</th><th>Trades</th><th>Return</th><th>1st half</th><th>2nd half</th><th>Max DD</th><th>Win</th><th>PF</th><th>Luck</th></tr>` +
+      r.rows.map((x) => `<tr><td>${esc(x.value)}</td><td>${x.trades}</td><td class="${cls(x.total_return_pct)}">${pct(x.total_return_pct)}</td>
+        <td class="${cls(x.halves?.[0])}">${pct(x.halves?.[0])}</td><td class="${cls(x.halves?.[1])}">${pct(x.halves?.[1])}</td>
+        <td>−${fmt(x.max_dd_pct, 1)}%</td><td>${x.win_rate == null ? "—" : fmt(x.win_rate * 100, 0) + "%"}</td><td>${fmt(x.profit_factor, 2)}</td>
+        <td>${x.luck_p == null ? "—" : fmt(x.luck_p * 100, 1) + "%"}</td></tr>`).join("") +
+      `</table><p class="note">"1st half / 2nd half" split the trades in two. A setting that only works in one half is probably luck.</p>`;
+    setMsg(`Sweep done in ${r.seconds}s`);
+    $("sweepCard").scrollIntoView({ behavior: "smooth" });
+  } catch (e) { setMsg(e.message, true); }
+  finally { $("sweepRun").disabled = false; }
+}
+
+// ─── Start
+(async function init() {
+  try {
+    META = await api("/api/meta");
+    if (META.app !== "open-backtester") throw new Error("not Open Backtester");
+  } catch (e) {
+    $("dataInfo").textContent = "Cannot reach Open Backtester. Start it with start.py (or start.command / start.bat) and reload this page.";
+    return;
+  }
+  const syms = Object.keys(META.data);
+  $("market").addEventListener("change", marketHint);
+  if (!Object.values(META.markets || {}).some((x) => Object.keys(x.ranges || {}).length)) {
+    setTimeout(async () => { try { const m2 = await api("/api/meta"); META.markets = m2.markets; const v = $("market").value; buildForm(); $("market").value = v; marketHint(); } catch (e) {} }, 8000);
+  }
+  const nS = META.strategies.length;
+  $("dataInfo").textContent = (syms.length ? `${syms.length} market${syms.length === 1 ? "" : "s"} in ${META.history_dir}` : `No price files in ${META.history_dir} — see data/README.md`) +
+    ` · ${nS} strateg${nS === 1 ? "y" : "ies"} in ${META.strategies_dir} · v${META.version}`;
+  fillStrategies();
+  const d = store.get("dates", null);
+  if (d) { $("from").value = d[0] || ""; $("to").value = d[1] || ""; $("balance").value = d[2] || 10000; }
+  if (META.strategies.length) buildForm();
+  showSaved();
+  const nw = store.get("news", null);
+  if (nw) { setNews(nw); if (nw.mode !== "off") $("newsBox").open = true; }
+  const ps = store.get("prop", null);
+  if (!ps) setProp(PROP_PRESETS["2step"]);
+  if (ps) { $("propOn").checked = !!ps.on; $("propPreset").value = ps.preset || "2step"; setProp(ps.vals || {}); if (ps.on) $("propBox").open = true; }
+  $("propPreset").onchange = () => { const p = PROP_PRESETS[$("propPreset").value]; if (p) setProp(p); };
+  PROP_KEYS.forEach((k) => { $("pr_" + k).addEventListener("input", () => { if (!["account", "mult"].includes(k)) $("propPreset").value = "custom"; }); });
+  $("strategy").onchange = () => { buildForm(); };
+  $("reload").onclick = () => refreshMeta(true);
+  window.addEventListener("focus", () => refreshMeta(false));
+  $("run").onclick = runBacktest;
+  $("save").onclick = saveRun;
+  $("reset").onclick = () => { store.set("params_" + strat().id, {}); buildForm(); setMsg("Settings back to the defaults."); };
+  $("sweepRun").onclick = runSweep;
+})();
+</script>
+</body>
+</html>

@@ -1,0 +1,25 @@
+# Python
+__pycache__/
+*.py[cod]
+.venv/
+venv/
+.env
+
+# OS
+.DS_Store
+Thumbs.db
+desktop.ini
+
+# Price data: download your own (see data/README.md). Most data providers don't allow sharing their data.
+data/*
+!data/README.md
+!data/DEMO_1m.csv.gz
+
+# Your saved backtest runs
+saved_runs/
+
+# API keys - never commit these
+*_key.txt
+*.key
+*.pem
+secrets.json
