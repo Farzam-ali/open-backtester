@@ -23,3 +23,7 @@ saved_runs/
 *.key
 *.pem
 secrets.json
+
+# Your AI provider settings and key (Strategy builder)
+ai_settings.json
+ai_settings.json.tmp

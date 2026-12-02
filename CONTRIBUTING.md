@@ -19,6 +19,13 @@ Thanks for helping! Strategies, data downloaders, fixes and better explanations 
 4. Run the tests: `python -m unittest discover -s tests -v` — they load and run every strategy on DEMO.
 5. Open a pull request. Say where the idea comes from and what you saw on real data (market, period, costs).
 
+## Adding a builder block
+
+Blocks live in `backtester/builder.py` (the lists at the top, `validate`, `english` and the code generator) and the
+matching helper in `backtester/simple.py` or `api.py`. Every block must be checked in `validate`, described in
+`english` and `SPEC_DOC` (the AI reads that), and covered by `tests/test_builder.py`, which saves and runs a strategy for
+every combination. User text must never end up in the generated code except as a Python string literal.
+
 ## Changing the engine
 
 `backtester/engine.py` decides every fill, so changes there change every result. Explain why in the pull request and

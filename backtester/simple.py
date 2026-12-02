@@ -140,6 +140,59 @@ class Candles:
             return out
         return self._memo(("vwap", tz, start_hour), f)
 
+    def prev_day_high(self, tz="New York"):
+        """The previous day's high, per candle (days on the clock of tz)."""
+        return self._prev_day(tz)[0]
+
+    def prev_day_low(self, tz="New York"):
+        return self._prev_day(tz)[1]
+
+    def _prev_day(self, tz):
+        def f():
+            hi, lo, day, ph, pl, ch, cl = [], [], None, None, None, None, None
+            for x in self._cs:
+                d = E.local(x["t"], tz)[0]
+                if d != day:
+                    if day is not None:
+                        ph, pl = ch, cl
+                    day, ch, cl = d, x["h"], x["l"]
+                else:
+                    ch, cl = max(ch, x["h"]), min(cl, x["l"])
+                hi.append(ph)
+                lo.append(pl)
+            return hi, lo
+        return self._memo(("pday", tz), f)
+
+    def range_high(self, start, end, tz="New York"):
+        """High of today's start-end time range ('HH:MM'), per candle; None until that range has ended.
+        A range like 22:00-07:00 belongs to the day it ends."""
+        return self._range(start, end, tz)[0]
+
+    def range_low(self, start, end, tz="New York"):
+        return self._range(start, end, tz)[1]
+
+    def _range(self, start, end, tz):
+        def f():
+            a = int(str(start)[:2]) * 60 + int(str(start)[3:5])
+            b = int(str(end)[:2]) * 60 + int(str(end)[3:5])
+            wraps = a > b
+            acc = {}
+            hi, lo = [], []
+            for x in self._cs:
+                d, m, _ = E.local(x["t"], tz)                        # candle start
+                inside = (a <= m < b) if not wraps else (m >= a or m < b)
+                if inside:
+                    key = d + 1 if wraps and m >= a else d
+                    r = acc.get(key)
+                    acc[key] = [x["h"], x["l"]] if r is None else [max(r[0], x["h"]), min(r[1], x["l"])]
+                dc, mc, _ = E.local(x["t"] + self.tf * E.MIN, tz)    # candle close
+                done = (b <= mc < a) if wraps else (mc >= b)      # today's range has ended (and the next hasn't begun)
+                r = acc.get(dc) if done else None
+                hi.append(r[0] if r else None)
+                lo.append(r[1] if r else None)
+            return hi, lo
+        return self._memo(("range", start, end, tz), f)
+
     def heikin_ashi(self):
         """-> (ha_open, ha_close) lists. Only for signals: Heikin Ashi prices can't be traded."""
         def f():

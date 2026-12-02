@@ -43,3 +43,42 @@ def crossed_below(a, b, i):
     a0, a1 = a[i - 1], a[i]
     b0, b1 = (b[i - 1], b[i]) if isinstance(b, (list, tuple)) else (b, b)
     return None not in (a0, a1, b0, b1) and a0 >= b0 and a1 < b1
+
+
+# None-safe comparisons (an indicator is None until it has enough history; then the rule is simply not met)
+def gt(a, b):
+    return a is not None and b is not None and a > b
+
+
+def lt(a, b):
+    return a is not None and b is not None and a < b
+
+
+def cross_up(a0, a1, b0, b1):
+    """a crossed above b between the previous candle (a0, b0) and this one (a1, b1)."""
+    return None not in (a0, a1, b0, b1) and a0 <= b0 and a1 > b1
+
+
+def cross_down(a0, a1, b0, b1):
+    return None not in (a0, a1, b0, b1) and a0 >= b0 and a1 < b1
+
+
+def hhmm(s):
+    """'09:30' -> 570 (minutes after midnight)."""
+    h, m = str(s).strip().split(":")
+    return int(h) * 60 + int(m)
+
+
+def in_window(minute, start, end):
+    """minute (of day) is after start and up to end ('HH:MM'; a window like 22:00-02:00 wraps midnight)."""
+    a, b = hhmm(start), hhmm(end)
+    return a < minute <= b if a <= b else (minute > a or minute <= b)
+
+
+def time_reached(entry_time, c, i, at, tz="New York"):
+    """True once the clock time `at` ('HH:MM') has come at least once since entry_time, by the close of candle i."""
+    m = hhmm(at)
+    d_in, m_in, _ = local(entry_time, tz)
+    first = (d_in, m) if m_in < m else (d_in + 1, m)
+    d_now, m_now, _ = local(c.time[i] + c.tf * MIN, tz)
+    return (d_now, m_now) >= first

@@ -5,7 +5,9 @@ name is the strategy's id, so use letters, digits and `_` only. The app re-reads
 **Run backtest** again, or **↻ Reload** — no restart needed. If a file has an error, the page shows it with the file
 name and line number, and the other strategies keep working.
 
-There are two ways to write one:
+The easiest way needs no code: the **Strategy builder** tab writes the file for you (files it makes start with
+*"Made with the Strategy builder"*; once you edit one by hand, the builder leaves it alone). To write one yourself,
+there are two ways:
 
 | | Simple mode | Full mode |
 |---|---|---|

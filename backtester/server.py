@@ -15,7 +15,11 @@ import webbrowser
 from http.server import BaseHTTPRequestHandler, HTTPServer
 from socketserver import ThreadingMixIn
 
+import urllib.parse
+
 from . import __version__
+from . import ai as AI
+from . import builder as B
 from . import engine as E
 
 APP = "open-backtester"
@@ -188,6 +192,7 @@ def meta():
     for sid, s in E.STRATEGIES.items():
         allm = E.markets_for(sid)
         out.append({"id": sid, "name": s["name"], "about": s["about"], "file": s["file"], "mode": s["mode"], "res": s["res"],
+                    "builder": B.file_status(os.path.join(E.STRAT_DIR, s["file"])) if "BUILDER_SPEC" in vars(s["module"]) else None,
                     "markets": [m for m in allm if s["res"] in have.get(m, [])], "all_markets": allm, "params": s["params"]})
     with ranges_lock:
         rg = {k: dict(v) for k, v in ranges.items()}
@@ -256,6 +261,19 @@ class Handler(BaseHTTPRequestHandler):
             return self.reply(200, meta())
         if path == "/api/runs":
             return self.reply(200, {"runs": list_runs(), "folder": RUNS_DIR})
+        if path == "/api/builder/catalog":
+            return self.reply(200, B.catalog())
+        if path == "/api/builder/load":
+            sid = (urllib.parse.parse_qs(urllib.parse.urlparse(self.path).query).get("id") or [""])[0]
+            if not E.ID_RE.match(sid):
+                return self.reply(400, {"error": "bad strategy id"})
+            f = os.path.join(E.STRAT_DIR, sid + ".py")
+            try:
+                return self.reply(200, {"id": sid, "spec": B.read_spec(f), "status": B.file_status(f)})
+            except (OSError, ValueError, SyntaxError) as e:
+                return self.reply(400, {"error": str(e)})
+        if path == "/api/ai/settings":
+            return self.reply(200, AI.public_settings())
         self.reply(404, {"error": "not found"})
 
     def do_POST(self):
@@ -276,6 +294,8 @@ class Handler(BaseHTTPRequestHandler):
             self.reply(200, {"ok": True})
             threading.Thread(target=self.server.shutdown, daemon=True).start()
             return
+        if path.startswith(("/api/builder/", "/api/ai/")):
+            return self.builder_post(path, body)
         try:
             with run_lock:
                 t0 = time.time()
@@ -305,6 +325,46 @@ class Handler(BaseHTTPRequestHandler):
         except (ValueError, KeyError) as e:
             return self.reply(400, {"error": str(e)})
         except Exception as e:  # show the problem on the page instead of a silent failure
+            traceback.print_exc()
+            return self.reply(500, {"error": f"{type(e).__name__}: {e}"})
+
+
+    def builder_post(self, path, body):
+        try:
+            if path == "/api/builder/preview":
+                spec = body.get("spec")
+                try:
+                    clean = B.validate(spec)
+                except B.SpecError as e:
+                    return self.reply(200, {"ok": False, "errors": e.errors})
+                fid = B.slug(clean["name"])
+                f = os.path.join(E.STRAT_DIR, fid + ".py")
+                return self.reply(200, {"ok": True, "errors": [], "english": B.english(clean), "code": B.generate(clean),
+                                        "file": fid, "exists": B.file_status(f) if os.path.exists(f) else "",
+                                        "taken": os.path.exists(f) and B.file_status(f) is None})
+            if path == "/api/builder/save":
+                try:
+                    sid, _ = B.save(body.get("spec"), body.get("file") or None, bool(body.get("overwrite")))
+                except B.SpecError as e:
+                    return self.reply(400, {"error": "Fix these first: " + "; ".join(e.errors), "errors": e.errors})
+                except FileExistsError as e:
+                    msg = str(e)
+                    return self.reply(409, {"error": msg.replace("EXISTS:", ""), "exists": msg.startswith("EXISTS:")})
+                E.load_strategies()
+                err = [x["error"] for x in E.LOAD_ERRORS if x["file"] == sid + ".py"]
+                if err:                                  # should never happen: the generated file didn't load
+                    return self.reply(500, {"error": "The saved strategy didn't load: " + err[0]})
+                return self.reply(200, {"id": sid, "file": f"strategies/{sid}.py"})
+            if path == "/api/ai/settings":
+                return self.reply(200, AI.save_settings(body))
+            if path == "/api/ai/ask":
+                return self.reply(200, AI.ask(body.get("prompt"), body.get("spec")))
+            return self.reply(404, {"error": "not found"})
+        except AI.AIError as e:
+            return self.reply(502, {"error": str(e)})
+        except ValueError as e:
+            return self.reply(400, {"error": str(e)})
+        except Exception as e:  # noqa: BLE001
             traceback.print_exc()
             return self.reply(500, {"error": f"{type(e).__name__}: {e}"})
 
