@@ -29,8 +29,7 @@ every combination. User text must never end up in the generated code except as a
 ## Changing the engine
 
 `backtester/engine.py` decides every fill, so changes there change every result. Explain why in the pull request and
-add a test in `tests/`. The GitHub workflow runs the tests on Windows, macOS and Linux with Python 3.9 and the newest
-Python.
+add a test in `tests/`. The GitHub workflow runs the tests on Windows, macOS and Linux with Python 3.10 and 3.13.
 
 ## Reporting a problem
 
